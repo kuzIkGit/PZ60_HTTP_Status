@@ -11,23 +11,35 @@ const requestInfo = document.querySelector("#request-info");
 function showResult(status, payload, ok, extra = "") {
   badge.textContent = String(status);
   badge.className = "badge " + (ok ? "ok" : "error");
-  statusText.textContent = ok ? "Запрос выполнен" : "Ошибка HTTP или сети";
+  statusText.textContent = ok ? "Запрос выполнен" : "Ошибка HTTP";
   responseBody.textContent =
     typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
   requestInfo.textContent = extra;
 }
 
-getButton.addEventListener("click", async () => {
-  // TODO 1: выполните fetch(endpoint.value) и получите объект Response.
-  // TODO 2: проверьте response.ok, status и redirected.
-  // TODO 3: для 204 не вызывайте response.json(); для остальных прочитайте JSON.
-  // TODO 4: покажите результат через showResult, обработайте исключение try/catch.
-  statusText.textContent = "Допишите обработчик GET в app.js";
-});
-
-postButton.addEventListener("click", async () => {
-  // TODO 5: выполните POST /api/items с JSON {name: itemName.value}.
-  // Используйте method, headers и body: JSON.stringify(...).
-  // TODO 6: покажите 201 при успехе и 400 при ошибке.
-  statusText.textContent = "Допишите обработчик POST в app.js";
-});
+async function request(path, options = {}) {
+  getButton.disabled = postButton.disabled = true;
+  statusText.textContent = "Загрузка…";
+  badge.textContent = "…";
+  badge.className = "badge";
+  responseBody.textContent = "";
+  const info = (options.method || "GET") + " " + path;
+  requestInfo.textContent = info;
+  try {
+    const response = await fetch(path, options);
+    const payload = response.status === 204 ? "Ответ без тела" : await response.json();
+    showResult(response.status, payload, response.ok, info +
+      (response.redirected ? " → " + response.url + " (перенаправление)" : " · без перенаправления"));
+  } catch (error) {
+    showResult("—", error.message, false, info);
+    statusText.textContent = error instanceof SyntaxError ? "Некорректный JSON" : "Ошибка сети";
+  } finally {
+    getButton.disabled = postButton.disabled = false;
+  }
+}
+getButton.addEventListener("click", () => request(endpoint.value));
+postButton.addEventListener("click", () => request("/api/items", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: itemName.value })
+}));
